@@ -9,7 +9,7 @@ Inspired by the functionality of [FCNameColor](https://github.com/WesselKuipers/
 ## ✨ Features
 
 - 🎨 **Per-Linkshell Color Customization**: Assign distinct colors to each of your 8 standard Linkshells (`LS1`–`LS8`) and 8 Cross-World Linkshells (`CWLS1`–`CWLS8`).
-- 🔍 **Auto-Scan & Roster Sync**: Interacts with in-game memory proxies (`InfoProxyLinkshell` / `InfoProxyCrossWorldLinkshell`) to automatically import shellmates.
+- 🔍 **Auto-Scan & Roster Sync**: Whenever the in-game Linkshell or Cross-World Linkshell window loads a member list (opening it or switching tabs), new shellmates are imported into that channel automatically. Can be turned off under **Display Settings**.
 - 📝 **Manual Roster Management**: Full UI to search, add, or remove member names manually.
 - 🏷️ **Linkshell Badges**: Optional prefix or suffix badges (e.g. `[LS1] Player Name` or `Player Name [CWLS3]`).
 - ~~🎯 **Flexible Recolor Targets**: Choose whether to recolor Character Names, Titles, and/or Free Company tags.~~ This is broken for now
@@ -20,7 +20,7 @@ Inspired by the functionality of [FCNameColor](https://github.com/WesselKuipers/
 ## 🚀 Quick Start
 
 1. Open the plugin configuration window in-game using `/lsnc` or `/linkshellnamecolor`.
-2. Go to the **Member Rosters** tab and click **Scan In-Game Linkshells** to automatically load your active shellmates.
+2. Open **Social > Linkshells** or **Social > Cross-world Linkshells** in-game and click through your shells; each one's members are imported as its list loads. (**Scan In-Game Memory** in the **Member Rosters** tab and `/lsnc scan` still do a manual scan.)
 3. Customize colors per Linkshell in the **Linkshell Colors** tab or apply a palette from **Presets & Onboarding**.
 
 ---
@@ -70,6 +70,7 @@ LinkshellNameColor/
 ├── Models/
 │   └── LinkshellConfig.cs      # Data models for Linkshell channels & member matches
 ├── Services/
+│   ├── AutoScanService.cs      # Hooks member list loading to auto-scan opened shells
 │   ├── LinkshellManager.cs     # Linkshell member scanning & fast O(1) lookup index
 │   └── NamePlateService.cs     # INamePlateGui hook for dynamic SeString nameplate recoloring
 └── UI/

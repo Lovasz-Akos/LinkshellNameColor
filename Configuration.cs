@@ -21,6 +21,7 @@ namespace LinkshellNameColor
         public bool TagIsPrefix { get; set; } = false;
         public bool PrioritizeStandardOverCrossWorld { get; set; } = true;
         public bool MatchWorldName { get; set; } = false;
+        public bool AutoScanMemberLists { get; set; } = true;
         public bool VerboseLogging { get; set; } = false;
 
         public List<LinkshellChannelConfig> LinkshellChannels { get; set; } = new();

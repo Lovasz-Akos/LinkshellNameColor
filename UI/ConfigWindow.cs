@@ -293,7 +293,7 @@ namespace LinkshellNameColor.UI
                 {
                     ImGui.TextDisabled("No members registered in this channel.");
                     ImGui.BulletText("Option 1: Add names using 'Add Single Member' or 'Batch Paste Names' above.");
-                    ImGui.BulletText("Option 2: Open your Social -> Linkshell window in-game, then click 'Scan In-Game Memory'.");
+                    ImGui.BulletText("Option 2: Open this shell in Social -> Linkshells / Cross-world Linkshells in-game; its members are added automatically.");
                     ImGui.BulletText("Option 3: Use 'Quick-Add Nearby Players' to add friends standing near you with 1 click.");
                 }
                 else
@@ -449,6 +449,19 @@ namespace LinkshellNameColor.UI
                 namePlateService.RequestRedraw();
             }
 
+            bool autoScan = configuration.AutoScanMemberLists;
+            if (ImGui.Checkbox("Auto-Scan Member Lists When Opened In-Game", ref autoScan))
+            {
+                configuration.AutoScanMemberLists = autoScan;
+                configuration.Save();
+            }
+            ImGui.SameLine();
+            ImGui.TextDisabled("(?)");
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip("Whenever the Linkshell or Cross-world Linkshell window loads a member list (opening it or switching tabs), new members are added to that LS / CWLS channel. No need to press Scan.");
+            }
+
             bool verbose = configuration.VerboseLogging;
             if (ImGui.Checkbox("Verbose Debug Logging", ref verbose))
             {
@@ -510,7 +523,7 @@ namespace LinkshellNameColor.UI
 
             ImGui.TextColored(new Vector4(0.4f, 0.8f, 1f, 1f), "Onboarding Quick Start Guide:");
             ImGui.BulletText("Type /lsnc or /linkshellnamecolor in chat to toggle this configuration window.");
-            ImGui.BulletText("Open Social -> Linkshell in-game to populate member lists, or click 'Quick-Add Nearby Players' / 'Batch Paste Names'.");
+            ImGui.BulletText("Open each shell in Social -> Linkshells / Cross-world Linkshells in-game to import its members automatically, or use 'Quick-Add Nearby Players' / 'Batch Paste Names'.");
             ImGui.BulletText("Assign unique colors to each Linkshell channel to instantly spot friends in crowds.");
         }
 

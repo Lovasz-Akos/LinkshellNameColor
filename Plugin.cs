@@ -22,10 +22,12 @@ namespace LinkshellNameColor
         private readonly IPluginLog log;
         private readonly IObjectTable objectTable;
         private readonly IChatGui chatGui;
+        private readonly IGameInteropProvider gameInteropProvider;
 
         public Configuration Configuration { get; private set; }
         public LinkshellManager LinkshellManager { get; private set; }
         public NamePlateService NamePlateService { get; private set; }
+        public AutoScanService AutoScanService { get; private set; }
 
         public WindowSystem WindowSystem { get; private set; } = new("LinkshellNameColor");
         public ConfigWindow ConfigWindow { get; private set; }
@@ -38,7 +40,8 @@ namespace LinkshellNameColor
             IFramework framework,
             IPluginLog log,
             IObjectTable objectTable,
-            IChatGui chatGui)
+            IChatGui chatGui,
+            IGameInteropProvider gameInteropProvider)
         {
             this.pluginInterface = pluginInterface;
             this.commandManager = commandManager;
@@ -48,12 +51,14 @@ namespace LinkshellNameColor
             this.log = log;
             this.objectTable = objectTable;
             this.chatGui = chatGui;
+            this.gameInteropProvider = gameInteropProvider;
 
             Configuration = this.pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
             Configuration.Initialize(this.pluginInterface);
 
             LinkshellManager = new LinkshellManager(Configuration, this.log, this.clientState, this.objectTable);
             NamePlateService = new NamePlateService(this.namePlateGui, Configuration, LinkshellManager, this.log, this.chatGui);
+            AutoScanService = new AutoScanService(this.gameInteropProvider, this.framework, Configuration, LinkshellManager, NamePlateService, this.log);
 
             ConfigWindow = new ConfigWindow(Configuration, LinkshellManager, NamePlateService);
             WindowSystem.AddWindow(ConfigWindow);
@@ -136,6 +141,7 @@ namespace LinkshellNameColor
 
             WindowSystem.RemoveAllWindows();
             ConfigWindow.Dispose();
+            AutoScanService.Dispose();
             NamePlateService.Dispose();
 
             this.log.Info("LinkshellNameColor disposed.");

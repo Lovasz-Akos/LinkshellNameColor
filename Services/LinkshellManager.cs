@@ -166,73 +166,9 @@ namespace LinkshellNameColor.Services
 
                 if (infoModule != null)
                 {
-                    var lsMemberProxy = (InfoProxyCommonList*)infoModule->GetInfoProxyById(InfoProxyId.LinkshellMember);
-                    if (lsMemberProxy != null && lsMemberProxy->EntryCount > 0)
-                    {
-                        var entries = lsMemberProxy->CharDataSpan;
-                        foreach (ref readonly var charData in entries)
-                        {
-                            string name = charData.NameString;
-                            if (!string.IsNullOrWhiteSpace(name))
-                            {
-                                if (AddMemberWithoutSave(lsTargetKey, name)) importedCount++;
-                            }
-                        }
-                    }
-
-                    var cwlsMemberProxy = (InfoProxyCommonList*)infoModule->GetInfoProxyById(InfoProxyId.CrossWorldLinkshellMember);
-                    if (cwlsMemberProxy != null && cwlsMemberProxy->EntryCount > 0)
-                    {
-                        var entries = cwlsMemberProxy->CharDataSpan;
-                        foreach (ref readonly var charData in entries)
-                        {
-                            string name = charData.NameString;
-                            if (!string.IsNullOrWhiteSpace(name))
-                            {
-                                if (AddMemberWithoutSave(cwlsTargetKey, name)) importedCount++;
-                            }
-                        }
-                    }
-
-                    var lsProxy = (InfoProxyLinkshell*)infoModule->GetInfoProxyById(InfoProxyId.Linkshell);
-                    if (lsProxy != null)
-                    {
-                        var shells = lsProxy->LinkShells;
-                        for (int i = 0; i < shells.Length; i++)
-                        {
-                            var namePtr = lsProxy->GetLinkshellName((ulong)i);
-                            if (namePtr.Value != null)
-                            {
-                                string lsName = Marshal.PtrToStringUTF8((IntPtr)namePtr.Value) ?? string.Empty;
-                                if (!string.IsNullOrWhiteSpace(lsName))
-                                {
-                                    var channel = configuration.LinkshellChannels.FirstOrDefault(c => c.Type == LinkshellType.StandardLinkshell && c.ChannelNumber == i + 1);
-                                    if (channel != null)
-                                    {
-                                        channel.Label = lsName;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    var cwlsProxy = (InfoProxyCrossWorldLinkshell*)infoModule->GetInfoProxyById(InfoProxyId.CrossWorldLinkshell);
-                    if (cwlsProxy != null)
-                    {
-                        var cwlsList = cwlsProxy->CrossWorldLinkshells;
-                        for (int i = 0; i < cwlsList.Length; i++)
-                        {
-                            string cwName = cwlsList[i].Name.ToString();
-                            if (!string.IsNullOrWhiteSpace(cwName))
-                            {
-                                var channel = configuration.LinkshellChannels.FirstOrDefault(c => c.Type == LinkshellType.CrossWorldLinkshell && c.ChannelNumber == i + 1);
-                                if (channel != null)
-                                {
-                                    channel.Label = cwName;
-                                }
-                            }
-                        }
-                    }
+                    importedCount += ImportMembers(lsTargetKey, (InfoProxyCommonList*)infoModule->GetInfoProxyById(InfoProxyId.LinkshellMember));
+                    importedCount += ImportMembers(cwlsTargetKey, (InfoProxyCommonList*)infoModule->GetInfoProxyById(InfoProxyId.CrossWorldLinkshellMember));
+                    UpdateChannelLabels(infoModule);
                 }
 
                 configuration.Save();
@@ -245,6 +181,117 @@ namespace LinkshellNameColor.Services
                 log.Error(ex, "LinkshellManager: Error during memory scan.");
                 return false;
             }
+        }
+
+        public unsafe int ScanOpenMemberList(LinkshellType type)
+        {
+            var infoModule = InfoModule.Instance();
+            var agentModule = AgentModule.Instance();
+            if (infoModule == null || agentModule == null) return 0;
+
+            // The selected tab only says which shell the list belongs to while its window is open.
+            string channelKey;
+            InfoProxyId memberProxyId;
+            if (type == LinkshellType.StandardLinkshell)
+            {
+                var lsAgent = agentModule->GetAgentLinkshell();
+                if (lsAgent == null || !lsAgent->IsAgentActive()) return 0;
+
+                channelKey = $"LS{lsAgent->SelectedLSIndex + 1}";
+                memberProxyId = InfoProxyId.LinkshellMember;
+            }
+            else
+            {
+                var cwlsAgent = agentModule->GetAgentCrossWorldLinkshell();
+                if (cwlsAgent == null || !cwlsAgent->IsAgentActive()) return 0;
+
+                channelKey = $"CWLS{cwlsAgent->SelectedCWLSIndex + 1}";
+                memberProxyId = InfoProxyId.CrossWorldLinkshellMember;
+            }
+
+            int importedCount = ImportMembers(channelKey, (InfoProxyCommonList*)infoModule->GetInfoProxyById(memberProxyId));
+            bool labelsChanged = UpdateChannelLabels(infoModule);
+
+            if (importedCount > 0 || labelsChanged)
+            {
+                configuration.Save();
+                RebuildLookupCache();
+            }
+
+            if (importedCount > 0)
+            {
+                log.Info($"LinkshellManager: Auto-scan added {importedCount} new members to {channelKey}.");
+            }
+
+            LastScanTime = DateTime.Now;
+            return importedCount;
+        }
+
+        private unsafe int ImportMembers(string channelKey, InfoProxyCommonList* memberProxy)
+        {
+            if (memberProxy == null || memberProxy->EntryCount == 0) return 0;
+
+            int importedCount = 0;
+            var entries = memberProxy->CharDataSpan;
+            foreach (ref readonly var charData in entries)
+            {
+                string name = charData.NameString;
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    if (AddMemberWithoutSave(channelKey, name)) importedCount++;
+                }
+            }
+
+            return importedCount;
+        }
+
+        private unsafe bool UpdateChannelLabels(InfoModule* infoModule)
+        {
+            bool changed = false;
+
+            var lsProxy = (InfoProxyLinkshell*)infoModule->GetInfoProxyById(InfoProxyId.Linkshell);
+            if (lsProxy != null)
+            {
+                var shells = lsProxy->LinkShells;
+                for (int i = 0; i < shells.Length; i++)
+                {
+                    var namePtr = lsProxy->GetLinkshellName((ulong)i);
+                    if (namePtr.Value != null)
+                    {
+                        string lsName = Marshal.PtrToStringUTF8((IntPtr)namePtr.Value) ?? string.Empty;
+                        if (!string.IsNullOrWhiteSpace(lsName))
+                        {
+                            var channel = configuration.LinkshellChannels.FirstOrDefault(c => c.Type == LinkshellType.StandardLinkshell && c.ChannelNumber == i + 1);
+                            if (channel != null && channel.Label != lsName)
+                            {
+                                channel.Label = lsName;
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            var cwlsProxy = (InfoProxyCrossWorldLinkshell*)infoModule->GetInfoProxyById(InfoProxyId.CrossWorldLinkshell);
+            if (cwlsProxy != null)
+            {
+                var cwlsList = cwlsProxy->CrossWorldLinkshells;
+                for (int i = 0; i < cwlsList.Length; i++)
+                {
+                    string cwName = cwlsList[i].Name.ToString();
+                    if (!string.IsNullOrWhiteSpace(cwName))
+                    {
+                        var channel = configuration.LinkshellChannels.FirstOrDefault(c => c.Type == LinkshellType.CrossWorldLinkshell && c.ChannelNumber == i + 1);
+                        if (channel != null && channel.Label != cwName)
+                        {
+                            channel.Label = cwName;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+
+            return changed;
         }
 
         private bool AddMemberWithoutSave(string channelKey, string playerName)
